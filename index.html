@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AMS — Alteration Management System</title>
+  <script src="supabase/config.js"></script>
+  <script src="supabase/client.js"></script>
+  <script src="supabase/api-integration.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Stripe Elements -->
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo-mark">AMS</div>
+    <h1>AMS</h1>
+    <p class="lsub">Alteration Management System</p>
+    <div class="lerr" id="lerr"></div>
+    <div class="fg">
+      <label>Email</label>
+      <input type="text" id="lem" placeholder="admin@example.com">
+    </div>
+    <div class="fg">
+      <label>Password</label>
+      <input type="password" id="lpw" placeholder="••••••••">
+    </div>
+    <button class="btn-login" onclick="doLogin()">Sign in</button>
+  </div>
+</div>
+
+<div id="app">
+  <div class="sidebar">
+    <div class="sb-logo">
+      <div class="lm">AMS</div>
+      <span>AltEm Stitches</span>
+    </div>
+    <div class="sb-nav" id="sb-nav"></div>
+    <div class="sb-foot">
+      <div class="u-pill">
+        <div class="u-av" id="uav">?</div>
+        <div class="u-info">
+          <div class="u-name" id="unm">User</div>
+          <div class="u-role" id="url">Role</div>
+        </div>
+        <button class="logout-btn" onclick="doLogout()">🚪</button>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-t" id="pg-title">Dashboard</div>
+        <div class="topbar-s" id="pg-sub">Welcome</div>
+      </div>
+      <div id="topbar-act"></div>
+    </div>
+    <div class="pg">
+      <div id="page-dashboard" class="page active">
+        <div class="welcome">
+          <h2 id="dg">Good morning!</h2>
+          <p id="ds">Overview of your orders.</p>
+        </div>
+        <div id="d-stats" class="stats"></div>
+        <div class="card">
+          <div class="card-hd"><div class="card-t">Ready for collection</div></div>
+          <div class="card-bd" id="dash-ready"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-t">Overdue or due today</div></div>
+          <div class="card-bd" id="dash-due"></div>
+        </div>
+      </div>
+
+      <div id="page-orders" class="page">
+        <div class="filter-panel">
+          <div class="fp-row">
+            <div class="fp-sw">
+              <span class="fp-si">🔍</span>
+              <input id="f-search" placeholder="Search customer or invoice..." oninput="applyFilters()">
+            </div>
+          </div>
+          <div class="fp-row2">
+            <div>
+              <div class="filter-lbl">Status</div>
+              <select id="f-status" class="fsel" onchange="applyFilters()"><option value="">All</option><option>Unpaid</option><option>Partly Paid</option><option>Fully Paid</option></select>
+            </div>
+            <div>
+              <div class="filter-lbl">Priority</div>
+              <select id="f-priority" class="fsel" onchange="applyFilters()"><option value="">All</option><option>Urgent</option><option>Express</option><option>Normal</option></select>
+            </div>
+            <div id="f-loc-row">
+              <div class="filter-lbl">Branch</div>
+              <select id="f-loc" class="fsel" onchange="applyFilters()"></select>
+            </div>
+            <div>
+              <div class="filter-lbl">Staff</div>
+              <select id="f-staff" class="fsel" onchange="applyFilters()"></select>
+            </div>
+            <div style="align-self:flex-end">
+              <button class="btn btn-outline btn-sm" onclick="clearOrdFilters()">Clear filters</button>
+            </div>
+          </div>
+          <div id="active-chips" class="active-filters"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd">
+            <div><div class="card-t" id="ord-count">Orders (0)</div><div style="font-size:11px;color:var(--text-muted)" id="filter-result-count"></div></div>
+          </div>
+          <div class="card-bd tw" id="ord-table-wrap"></div>
+        </div>
+        <div id="resume-area"></div>
+      </div>
+
+      <div id="page-invoices" class="page">
+        <div class="filter-panel">
+          <div class="fp-row">
+            <div class="fp-sw">
+              <span class="fp-si">🔍</span>
+              <input id="inv-search" placeholder="Search invoice or customer..." oninput="applyInvFilters()">
+            </div>
+          </div>
+          <div id="inv-active-chips" class="active-filters"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd">
+            <div><div class="card-t" id="inv-count">Invoices (0)</div><div style="font-size:11px;color:var(--text-muted)" id="inv-result-count"></div></div>
+          </div>
+          <div class="card-bd tw" id="inv-table-wrap"></div>
+        </div>
+      </div>
+
+      <div id="page-workload" class="page">
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-bd">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div id="wl-loc-wrap" style="display:none">
+                <label style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;display:block;margin-bottom:3px">Branch</label>
+                <select id="wl-loc" class="fsel" onchange="renderWorkloadCal()" style="width:200px"></select>
+              </div>
+              <div id="wl-branch-label" style="font-size:11px;color:var(--text-muted);margin-left:auto"></div>
+              <div class="cal-nav">
+                <button onclick="calPrev()">← Prev</button>
+                <span id="cal-month-label">Month</span>
+                <button onclick="calNext()">Next →</button>
+                <button onclick="goToToday()" style="margin-left:10px;background:var(--brand);color:#fff;border:none">Today</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-bd">
+            <div id="cal-grid" class="cal-grid"></div>
+            <div class="cal-legend">
+              <span><div class="cal-legend-dot" style="background:#FEF9E7"></div>Has work</span>
+              <span><div class="cal-legend-dot" style="background:#FDEDEC"></div>≥5 items (busy)</span>
+              <span><div class="cal-legend-dot" style="background:#C0392B"></div>Overdue</span>
+            </div>
+          </div>
+        </div>
+        <div id="day-detail-wrap"></div>
+      </div>
+
+      <div id="page-customers" class="page">
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input id="cust-search" placeholder="Search customers..." style="flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px" oninput="renderCustomers()">
+          <button class="btn btn-brand" onclick="openAddCustomer()">+ New customer</button>
+        </div>
+        <div class="card">
+          <div class="card-hd"><div class="card-t" id="cust-count">Customers (0)</div></div>
+          <div class="card-bd tw" id="cust-table-wrap"></div>
+        </div>
+      </div>
+
+      <div id="page-users" class="page">
+        <button class="btn btn-brand" style="margin-bottom:14px">+ New user</button>
+        <div class="card">
+          <div class="card-hd"><div class="card-t" id="users-title">Users</div></div>
+          <div class="card-bd tw"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Location</th><th>Status</th></tr></thead><tbody id="u-body"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="page-locations" class="page">
+        <button class="btn btn-brand" style="margin-bottom:14px">+ New location</button>
+        <div class="card">
+          <div class="card-hd"><div class="card-t">Locations</div></div>
+          <div class="card-bd tw"><table><thead><tr><th>Name</th><th>Code</th><th>Type</th><th>Status</th></tr></thead><tbody id="l-body"></tbody></table></div>
+        </div>
+      </div>
+
+      <div id="page-garments" class="page">
+        <div style="margin-bottom:14px">
+          <div class="card-t" id="garment-page-sub"></div>
+          <div id="garment-page-btn" style="margin-top:10px"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:240px 1fr;gap:16px">
+          <div class="garment-list-panel">
+            <div class="garment-list-hd">
+              <span id="garment-list-count">0 active</span>
+            </div>
+            <div class="garment-list-body" id="garment-list-body"></div>
+          </div>
+          <div id="garment-detail-panel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="mo" id="mo-order">
+  <div class="modal" style="width:720px">
+    <div class="mo-hd">
+      <span class="mo-t" id="ord-mo-title">New order</span>
+      <button class="mo-x" onclick="closeMo('order')">×</button>
+    </div>
+    <div class="mo-bd">
+      <div id="edit-mode-banner" class="edit-mode-banner" style="display:none">
+        ✏️ Editing <strong id="edit-mode-inv-num"></strong>
+      </div>
+      <!-- Customer selection -->
+      <div id="cust-sel-search" style="margin-bottom:16px">
+        <input id="ord-cust-q" placeholder="Search or start typing customer name..." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px" oninput="searchOrderCust()" />
+        <div id="ord-cust-results" class="cust-results"></div>
+      </div>
+      <div id="cust-sel-display" style="display:none;margin-bottom:16px"></div>
+      <!-- Branch selector -->
+      <div id="ord-branch-sel" class="ord-branch-sel">
+        <label>Branch</label>
+        <select id="ord-branch" class="fsel" onchange="onBranchChange()"></select>
+        <span id="ord-branch-code" style="font-size:11px;color:var(--brand);font-weight:600">Code: HO</span>
+      </div>
+      <!-- Garments grid -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px">Select garments</div>
+        <div id="garment-grid" class="garment-grid"></div>
+        <div id="ord-garment-count" style="font-size:11px;color:var(--text-muted);margin-top:8px">0 garments added</div>
+      </div>
+      <!-- Garment details -->
+      <div id="garment-items-section" style="display:none;margin-bottom:16px;padding:14px;background:#f8fafc;border-radius:8px">
+        <div id="garment-items"></div>
+      </div>
+      <!-- Order meta -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div>
+          <div class="filter-lbl">Priority</div>
+          <select id="ord-priority" class="fsel"><option>Normal</option><option>Urgent</option><option>Express</option></select>
+        </div>
+        <div>
+          <div class="filter-lbl">Due date</div>
+          <div class="mini-cal-wrap" style="position:relative">
+            <input id="ord-due" type="date" class="fsel" onchange="onDueDateChange()" />
+            <button class="mini-cal-btn" onclick="toggleMiniCal()">📅</button>
+            <div id="mini-cal-popup" class="mini-cal-popup">
+              <div class="mini-cal-hd">
+                <span id="mini-cal-label">Month</span>
+                <button onclick="miniCalPrev()">←</button>
+                <button onclick="miniCalNext()">→</button>
+              </div>
+              <div id="mini-cal-grid" class="mini-cal-grid"></div>
+            </div>
+          </div>
+          <div id="due-preview"></div>
+        </div>
+      </div>
+      <div class="fg-m">
+        <label>Notes</label>
+        <textarea id="ord-notes" placeholder="Internal notes..."></textarea>
+      </div>
+      <!-- Totals -->
+      <div class="order-total-box">
+        <div class="total-row"><span>Labour</span><span id="tot-labour">$0.00</span></div>
+        <div class="total-row"><span>Material</span><span id="tot-material">$0.00</span></div>
+        <div class="total-row tax-row"><span>GST 10%</span><span id="tot-gst">$0.00</span></div>
+        <div class="total-row grand"><span>Total (inc. GST)</span><span id="tot-grand">$0.00</span></div>
+      </div>
+    </div>
+    <div class="mo-ft">
+      <div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" id="ord-cancel-btn" onclick="closeOrderModal()">Save draft & close</button>
+        <button class="btn btn-brand" id="ord-save-btn" onclick="saveOrder()">✅ Create order</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDER DETAIL MODAL -->
+<div class="mo" id="mo-ord-detail">
+  <div class="modal" style="width:660px">
+    <div class="mo-hd">
+      <span class="mo-t" id="od-title">Order</span>
+      <button class="mo-x" onclick="closeMo('ord-detail')">×</button>
+    </div>
+    <div class="mo-bd" id="od-body"></div>
+    <div class="mo-ft" id="od-ft"></div>
+  </div>
+</div>
+
+<!-- INVOICE MODAL -->
+<div class="mo" id="mo-invoice">
+  <div class="modal" style="width:880px">
+    <div class="mo-hd">
+      <span class="mo-t" id="inv-mo-title">Invoice</span>
+      <button class="mo-x" onclick="closeMo('invoice')">×</button>
+    </div>
+    <div class="mo-bd" id="inv-mo-body" style="overflow-y:auto"></div>
+    <div class="mo-ft" id="inv-mo-ft"></div>
+  </div>
+</div>
+
+<!-- CUSTOMER MODAL -->
+<div class="mo" id="mo-customer">
+  <div class="modal" style="width:540px">
+    <div class="mo-hd">
+      <span class="mo-t" id="cust-mo-t">New customer</span>
+      <button class="mo-x" onclick="closeMo('customer')">×</button>
+    </div>
+    <div class="mo-bd">
+      <div class="fg-m">
+        <label>First name <span class="req">*</span></label>
+        <input id="c-fn" placeholder="First name">
+      </div>
+      <div class="fg-m">
+        <label>Last name <span class="req">*</span></label>
+        <input id="c-ln" placeholder="Last name">
+      </div>
+      <div class="fg-m">
+        <label>Mobile <span class="req">*</span></label>
+        <input id="c-mob" placeholder="Phone number">
+      </div>
+      <div class="fg-m">
+        <label>Email</label>
+        <input id="c-email" type="email" placeholder="Email">
+      </div>
+      <div class="fg-m">
+        <label>Type</label>
+        <select id="c-type" class="fsel"><option>Regular</option><option>VIP</option><option>Business</option></select>
+      </div>
+      <div class="fg-m">
+        <label>Delivery preference</label>
+        <div id="comm-pills" class="comm-pills">
+          <div class="comm-pill" data-v="Email" onclick="toggleComm('Email')">📧 Email</div>
+          <div class="comm-pill" data-v="SMS" onclick="toggleComm('SMS')">💬 SMS</div>
+          <div class="comm-pill" data-v="WhatsApp" onclick="toggleComm('WhatsApp')">🟢 WhatsApp</div>
+          <div class="comm-pill" data-v="None" onclick="toggleComm('None')">🚫 None</div>
+        </div>
+        <div id="comm-note" style="font-size:11px;color:var(--text-muted);margin-top:6px"></div>
+      </div>
+    </div>
+    <div class="mo-ft">
+      <button class="btn btn-outline" onclick="closeMo('customer')">Cancel</button>
+      <button class="btn btn-brand" id="cust-save-btn">Save customer</button>
+    </div>
+  </div>
+</div>
+
+<!-- CANCEL ORDER MODAL -->
+<div class="mo" id="mo-cancel">
+  <div class="modal" style="width:520px">
+    <div class="mo-hd" style="background:linear-gradient(90deg,var(--danger),#E74C3C)">
+      <span class="mo-t" style="color:#fff">🚫 Cancel order</span>
+      <button class="mo-x" style="color:#fff" onclick="closeMo('cancel')">×</button>
+    </div>
+    <div class="mo-bd">
+      <div class="fg-m" style="margin-bottom:16px">
+        <label style="color:var(--text-muted);font-size:10px">Current status</label>
+        <div style="font-size:13px;font-weight:700" id="cancel-reason-display">No reason selected</div>
+      </div>
+      <div class="reason-options">
+        <div class="reason-opt" onclick="selectReason('Customer requested')">Customer requested</div>
+        <div class="reason-opt" onclick="selectReason('Customer changed mind')">Customer changed mind</div>
+        <div class="reason-opt" onclick="selectReason('Unable to complete')">Unable to complete</div>
+        <div class="reason-opt" onclick="selectReason('Other (specify below)')">Other (specify below)</div>
+      </div>
+      <div class="fg-m">
+        <label>Notes</label>
+        <textarea id="cancel-notes" placeholder="Add any additional notes..."></textarea>
+      </div>
+    </div>
+    <div class="mo-ft">
+      <button class="btn btn-outline" onclick="closeMo('cancel')">Keep order</button>
+      <button class="btn btn-danger" onclick="confirmCancel()">🚫 Cancel order</button>
+    </div>
+  </div>
+</div>
+
+<!-- DISCOUNT MODAL -->
+<div class="mo" id="mo-discount">
+  <div class="modal" style="width:520px">
+    <div class="mo-hd">
+      <span class="mo-t">🏷️ Apply discount</span>
+      <button class="mo-x" onclick="closeMo('discount')">×</button>
+    </div>
+    <div class="mo-bd">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        <div class="fg-m">
+          <label>Type</label>
+          <select id="disc-type" class="fsel" onchange="previewDiscount()"><option value="pct">Percentage (%)</option><option value="fixed">Fixed amount ($)</option></select>
+        </div>
+        <div class="fg-m">
+          <label>Value</label>
+          <input id="disc-val" type="number" step="0.5" placeholder="0" onchange="previewDiscount()" />
+        </div>
+      </div>
+      <div class="fg-m">
+        <label>Reason</label>
+        <input id="disc-reason" value="Senior discount" />
+      </div>
+      <div class="fg-m">
+        <label>ID type shown</label>
+        <input id="disc-id-type" placeholder="e.g. Pensioner card, Student ID" />
+      </div>
+      <div class="fg-m">
+        <label>ID details</label>
+        <input id="disc-id-note" placeholder="Card number, name, expiry, etc" />
+      </div>
+      <div id="disc-preview" style="background:#f8fafc;padding:10px 12px;border-radius:8px;font-size:12px;color:var(--text-muted)">Enter a value above to preview.</div>
+    </div>
+    <div class="mo-ft">
+      <button class="btn btn-outline" onclick="closeMo('discount')">Cancel</button>
+      <button class="btn btn-brand" onclick="applyDiscount()">✅ Apply discount</button>
+    </div>
+  </div>
+</div>
+
+<!-- OUTSTANDING MODAL -->
+<div class="mo" id="mo-outstanding">
+  <div class="outstanding-modal modal">
+    <div class="mo-hd">
+      <span class="mo-t">💰 Outstanding balances</span>
+      <button class="mo-x" onclick="closeMo('outstanding')">×</button>
+    </div>
+    <div class="out-filter-bar">
+      <div id="out-count" style="margin-left:auto;font-size:12px;color:var(--text-muted)"></div>
+    </div>
+    <div style="overflow-y:auto;flex:1">
+      <div id="out-table-wrap" class="tw"></div>
+    </div>
+    <div class="out-total-bar">
+      <span>Total outstanding</span>
+      <span id="out-total">$0.00</span>
+    </div>
+  </div>
+</div>
+
+<!-- COLLECT WARNING MODAL -->
+<div class="mo" id="mo-collect-warn">
+  <div class="modal" style="width:440px">
+    <div class="mo-hd" style="background:linear-gradient(90deg,var(--danger),#E74C3C);border-radius:14px 14px 0 0">
+      <span class="mo-t" style="color:#fff">⚠️ Cannot collect — balance outstanding</span>
+      <button class="mo-x" style="color:#fff" onclick="collectWarnClose()">×</button>
+    </div>
+    <div class="mo-bd">
+      <div style="background:#FDEDEC;border:1.5px solid #F1948A;border-radius:10px;padding:16px 18px;margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;color:var(--danger);margin-bottom:8px">🚫 Collection blocked</div>
+        <p style="font-size:13px;color:#7B241C;line-height:1.7">
+          <strong id="collect-warn-name">Customer</strong> (<span id="collect-warn-inv" style="font-family:monospace">INV</span>) 
+          has an outstanding balance of <strong id="collect-warn-bal">$0.00</strong>.
+        </p>
+      </div>
+    </div>
+    <div class="mo-ft">
+      <button class="btn btn-outline" onclick="collectWarnClose()">Close</button>
+      <button class="btn btn-brand" onclick="collectWarnPay()">💳 Record payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- STRIPE PAYMENT MODAL -->
+<div class="mo" id="mo-payment">
+  <div class="modal" style="width:520px">
+    <div class="mo-hd">
+      <span class="mo-t">💳 Record Payment</span>
+      <button class="mo-x" onclick="closeMo('payment')">×</button>
+    </div>
+    <div class="mo-bd">
+      <div id="payment-info" style="background:#f8fafc;padding:14px;border-radius:8px;margin-bottom:16px">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">ORDER</div>
+        <div style="font-size:13px;font-weight:700" id="payment-order-info">Order #</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:8px">AMOUNT DUE</div>
+        <div style="font-size:18px;font-weight:700;color:var(--brand)" id="payment-amount-due">$0.00</div>
+      </div>
+
+      <!-- Payment method tabs -->
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <button class="btn btn-outline payment-method-btn" data-method="card" onclick="selectPaymentMethod('card')" style="flex:1">🏧 Card</button>
+        <button class="btn btn-outline payment-method-btn" data-method="cash" onclick="selectPaymentMethod('cash')" style="flex:1">💵 Cash</button>
+        <button class="btn btn-outline payment-method-btn" data-method="bank" onclick="selectPaymentMethod('bank')" style="flex:1">🏦 Bank Transfer</button>
+      </div>
+
+      <!-- Stripe Elements (shown only for card payments) -->
+      <div id="stripe-payment-section" style="display:none;margin-bottom:16px">
+        <div id="card-element"></div>
+        <div id="card-errors" style="color:#C0392B;font-size:12px;margin-top:8px"></div>
+      </div>
+
+      <!-- Manual payment entry (for cash/bank) -->
+      <div id="manual-payment-section" style="display:none">
+        <div class="fg-m">
+          <label>Amount paid</label>
+          <input type="number" id="manual-amount" step="0.01" placeholder="0.00" min="0">
+        </div>
+        <div class="fg-m">
+          <label>Payment date</label>
+          <input type="date" id="manual-date" />
+        </div>
+        <div class="fg-m">
+          <label>Reference (e.g. BSB, cheque #, TID)</label>
+          <input type="text" id="manual-reference" placeholder="Optional reference">
+        </div>
+      </div>
+
+      <!-- Processing state -->
+      <div id="payment-processing" style="display:none;text-align:center;padding:20px">
+        <div style="font-size:24px;margin-bottom:10px">⏳</div>
+        <div style="font-size:13px;color:var(--text-muted)">Processing payment...</div>
+      </div>
+    </div>
+    <div class="mo-ft">
+      <button class="btn btn-outline" id="payment-cancel-btn" onclick="closeMo('payment')">Cancel</button>
+      <button class="btn btn-brand" id="payment-submit-btn" onclick="submitPayment()">Record Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Environment variables
+.env
+*.env
+supabase/.env
+
+# Node modules
+node_modules/
+supabase/node_modules/
+
+# OS files
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
